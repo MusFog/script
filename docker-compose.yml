@@ -1,0 +1,43 @@
+services:
+  web:
+    build: ./docker
+    network_mode: "slirp4netns"
+    ports:
+      - "8080:80"
+    volumes:
+      - ./public:/var/www/html:ro
+      - ./src:/var/www/src:ro
+    environment:
+      DB_HOST: host.containers.internal
+      DB_PORT: 3308
+      DB_NAME: shop
+      DB_USER: shop_user
+      DB_PASS: shop_pass
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: docker.io/library/mysql:8.0
+    network_mode: "slirp4netns"
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: shop
+      MYSQL_USER: shop_user
+      MYSQL_PASSWORD: shop_pass
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_0900_ai_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpass"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./docker/test.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+
+volumes:
+  dbdata:
